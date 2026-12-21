@@ -23,7 +23,7 @@ import com.appkungen.varsomwidget.R
 
 class NotificationsFragment : Fragment() {
 
-    private lateinit var notificationSwitch: Switch
+    private lateinit var notificationSwitch: android.widget.CompoundButton
     private lateinit var timePickerButton: Button
     private lateinit var testNotificationButton: Button
     private lateinit var statusText: TextView
@@ -183,7 +183,7 @@ class NotificationsFragment : Fragment() {
     }
 
     private fun updateTimeButton(hour: Int, minute: Int) {
-        timePickerButton.text = "Tidspunkt: ${String.format("%02d:%02d", hour, minute)}"
+        timePickerButton.text = String.format("%02d:%02d", hour, minute)
     }
 
     private fun updateStatusText() {
@@ -214,12 +214,7 @@ class NotificationsFragment : Fragment() {
         val httpClient = HttpClient()
         val widgetPrefs = WidgetPreferences(requireContext())
 
-        val lang = java.util.Locale.getDefault()
-        val langCode = if (lang.toString().contains("nb")) {
-            WidgetConstants.LANG_CODE_NORWEGIAN
-        } else {
-            WidgetConstants.LANG_CODE_ENGLISH
-        }
+        val langCode = apiLanguage()
 
         val (yesterdayDate, dayAfterTomorrowDate) = getYesterdayAndDayAfterTomorrow()
 
@@ -246,8 +241,8 @@ class NotificationsFragment : Fragment() {
                 } else {
                     response?.let {
                         val list = parseJsonToArrayList(it)
-                        if (list != null && list.size >= 2) {
-                            val today = list[1]
+                        if (list.isNotEmpty()) {
+                            val today = list[todayIndex(list)]
                             NotificationScheduler.sendNotification(
                                 requireContext(),
                                 today.RegionName,

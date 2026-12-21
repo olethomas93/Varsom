@@ -1,25 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="purple_200">#FFBB86FC</color>
-    <color name="purple_500">#FF6200EE</color>
-    <color name="purple_700">#FF3700B3</color>
-    <color name="teal_200">#FF03DAC5</color>
-    <color name="teal_700">#FF018786</color>
-    <color name="black">#99000000</color>
+    <!-- Faregrader (Varsom) -->
+    <color name="danger_0">#B8BCC2</color>
+    <color name="danger_1">#56B171</color>
+    <color name="danger_2">#FFD046</color>
+    <color name="danger_3">#FF9A24</color>
+    <color name="danger_4">#E53935</color>
+    <color name="danger_5">#1D1D1F</color>
+    <color name="on_danger_light">#1B1B1F</color>
+    <color name="on_danger_dark">#FFFFFF</color>
+
+    <!-- Widget (lys) – overstyres av Material You på Android 12+ -->
+    <color name="widget_bg">#F3F5F8</color>
+    <color name="widget_surface">#FFFFFF</color>
+    <color name="widget_text">#1B1B1F</color>
+    <color name="widget_text_secondary">#5F6368</color>
+    <color name="widget_accent">#2F5C8F</color>
+    <color name="widget_accent_container">#D6E3F7</color>
+
+    <!-- Merkevare: fjellnatt -->
+    <color name="brand">#2F5C8F</color>
+    <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="light_blue_50">#FFE1F5FE</color>
-    <color name="light_blue_200">#FF81D4FA</color>
-    <color name="light_blue_600">#FF039BE5</color>
-    <color name="light_blue_900">#FF01579B</color>
-    <color name="primary">#FF01579B</color>
-    <color name="secondary">#F44336</color>
-    <color name="red">#F44336</color>
-    <color name="gray">#A3A2A5</color>
-    <color name="green">#4CAF50</color>
-    <color name="widget_background">#884CAF50</color>
-    <color name="warning_level1">#886bf198</color>
-    <color name="warning_level2">#88ffd046</color>
-    <color name="warning_level3">#88ff9a24</color>
-    <color name="warning_level4">#88ff3131</color>
-    <color name="warning_level0">#88aaaaaa</color>
 </resources>

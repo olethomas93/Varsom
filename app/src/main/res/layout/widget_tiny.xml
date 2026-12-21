@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Minste widget (1×1): bare ikon og faregrad -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_bg_shape" android:clipToOutline="true">
+    <ImageView android:id="@+id/hero_bg" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/widget_shape" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:gravity="center" android:padding="4dp">
+        <ImageView android:id="@+id/risk_image" android:layout_width="30dp" android:layout_height="30dp"
+            android:src="@drawable/level_2" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/risk_number" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="26sp" android:textStyle="bold" android:fontFamily="sans-serif-condensed"
+            android:includeFontPadding="false" android:text="2" />
+    </LinearLayout>
+</FrameLayout>

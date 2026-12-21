@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stor widget: overskrift, fargeblokk med dagens fare, hovedtekst og tre dager -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/widget_bg_shape" android:clipToOutline="true"
+    android:padding="14dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <TextView android:id="@+id/area_name" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textSize="17sp" android:textStyle="bold" android:textColor="@color/widget_text"
+                android:maxLines="1" android:ellipsize="end" android:text="Tromsø" />
+            <TextView android:id="@+id/date" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textSize="12sp" android:textColor="@color/widget_text_secondary" android:maxLines="1"
+                android:text="Mandag 21. desember" />
+        </LinearLayout>
+        <ImageView android:id="@+id/refresh" android:layout_width="34dp" android:layout_height="34dp"
+                android:padding="7dp" android:src="@drawable/ic_refresh" android:background="@drawable/circle_button"
+                android:contentDescription="@string/widget_refresh" />
+    </LinearLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp">
+        <ImageView android:id="@+id/hero_bg" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:src="@drawable/inner_shape" android:scaleType="fitXY" android:importantForAccessibility="no" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center_vertical" android:padding="12dp">
+            <ImageView android:id="@+id/risk_image" android:layout_width="46dp" android:layout_height="46dp"
+                android:src="@drawable/level_2" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/risk_number" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="10dp" android:textSize="40sp" android:textStyle="bold"
+                android:fontFamily="sans-serif-condensed" android:includeFontPadding="false" android:text="2" />
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:layout_marginStart="12dp" android:orientation="vertical">
+                <TextView android:id="@+id/level_name" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textSize="18sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" android:text="Moderat" />
+                <TextView android:id="@+id/level_caption" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:alpha="0.85" android:textSize="12sp" android:maxLines="1" android:text="Skredfare i dag" />
+            </LinearLayout>
+        </LinearLayout>
+    </FrameLayout>
+    <TextView android:id="@+id/risk_description" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:layout_marginTop="10dp" android:textSize="14sp" android:lineSpacingExtra="2dp"
+        android:textColor="@color/widget_text" android:ellipsize="end" android:maxLines="8"
+        android:text="Vær forsiktig i leområder som samler fokksnø." />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:orientation="horizontal">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical" android:gravity="center_horizontal">
+            <TextView android:id="@+id/d0_day" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="12sp" android:textColor="@color/widget_text_secondary" android:maxLines="1" android:text="I dag" />
+            <FrameLayout android:layout_width="match_parent" android:layout_height="30dp" android:layout_marginHorizontal="4dp"
+                android:layout_marginTop="4dp">
+                <ImageView android:id="@+id/d0_bg" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:src="@drawable/pill" android:scaleType="fitXY" android:importantForAccessibility="no" />
+                <TextView android:id="@+id/d0_num" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:gravity="center" android:textSize="15sp" android:textStyle="bold" android:text="2" />
+            </FrameLayout>
+            <TextView android:id="@+id/d0_name" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="3dp" android:textSize="11sp" android:textColor="@color/widget_text_secondary"
+                android:maxLines="1" android:ellipsize="end" android:text="Moderat" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical" android:gravity="center_horizontal">
+            <TextView android:id="@+id/d1_day" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="12sp" android:textColor="@color/widget_text_secondary" android:maxLines="1" android:text="I dag" />
+            <FrameLayout android:layout_width="match_parent" android:layout_height="30dp" android:layout_marginHorizontal="4dp"
+                android:layout_marginTop="4dp">
+                <ImageView android:id="@+id/d1_bg" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:src="@drawable/pill" android:scaleType="fitXY" android:importantForAccessibility="no" />
+                <TextView android:id="@+id/d1_num" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:gravity="center" android:textSize="15sp" android:textStyle="bold" android:text="2" />
+            </FrameLayout>
+            <TextView android:id="@+id/d1_name" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="3dp" android:textSize="11sp" android:textColor="@color/widget_text_secondary"
+                android:maxLines="1" android:ellipsize="end" android:text="Moderat" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical" android:gravity="center_horizontal">
+            <TextView android:id="@+id/d2_day" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="12sp" android:textColor="@color/widget_text_secondary" android:maxLines="1" android:text="I dag" />
+            <FrameLayout android:layout_width="match_parent" android:layout_height="30dp" android:layout_marginHorizontal="4dp"
+                android:layout_marginTop="4dp">
+                <ImageView android:id="@+id/d2_bg" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:src="@drawable/pill" android:scaleType="fitXY" android:importantForAccessibility="no" />
+                <TextView android:id="@+id/d2_num" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:gravity="center" android:textSize="15sp" android:textStyle="bold" android:text="2" />
+            </FrameLayout>
+            <TextView android:id="@+id/d2_name" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="3dp" android:textSize="11sp" android:textColor="@color/widget_text_secondary"
+                android:maxLines="1" android:ellipsize="end" android:text="Moderat" />
+        </LinearLayout>
+    </LinearLayout>
+    <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:textSize="11sp" android:textColor="@color/widget_text_secondary"
+        android:maxLines="1" android:ellipsize="end" android:text="Varslet kl. 16:31 · Kilde: Varsom.no" />
+</LinearLayout>

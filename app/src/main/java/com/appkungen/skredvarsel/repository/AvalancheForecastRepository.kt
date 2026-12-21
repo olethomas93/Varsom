@@ -159,30 +159,15 @@ class AvalancheForecastRepository(
     }
 
     private fun buildApiUrl(regionId: String?, coordinates: Pair<Double, Double>?): String {
-        val baseUrl = "https://api01.nve.no/hydrology/forecast/avalanche/v6.2.1/api"
-        val langCode = if (java.util.Locale.getDefault().toString().contains("nb")) 1 else 2
-
-        val dateFormat = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
-        val yesterday = java.util.Calendar.getInstance().apply {
-            add(java.util.Calendar.DAY_OF_MONTH, -1)
-        }
-        val dayAfterTomorrow = java.util.Calendar.getInstance().apply {
-            add(java.util.Calendar.DAY_OF_MONTH, 2)
-        }
-
-        val yesterdayStr = dateFormat.format(yesterday.time)
-        val dayAfterTomorrowStr = dateFormat.format(dayAfterTomorrow.time)
-
+        val base = com.appkungen.skredvarsel.WidgetConstants.API_BASE_URL
+        val lang = com.appkungen.skredvarsel.apiLanguage()
+        val from = com.appkungen.skredvarsel.apiDate(-1)
+        val to = com.appkungen.skredvarsel.apiDate(2)
         return when {
-            coordinates != null -> {
-                "$baseUrl/AvalancheWarningByCoordinates/Simple/${coordinates.first}/${coordinates.second}/$langCode/$yesterdayStr/$dayAfterTomorrowStr"
-            }
-            regionId != null -> {
-                "$baseUrl/AvalancheWarningByRegion/Simple/$regionId/$langCode/$yesterdayStr/$dayAfterTomorrowStr"
-            }
-            else -> {
-                "$baseUrl/AvalancheWarningByRegion/Simple/3011/$langCode/$yesterdayStr/$dayAfterTomorrowStr"
-            }
+            coordinates != null ->
+                "$base/AvalancheWarningByCoordinates/Simple/${coordinates.first}/${coordinates.second}/$lang/$from/$to"
+            else ->
+                "$base/AvalancheWarningByRegion/Simple/${regionId ?: com.appkungen.skredvarsel.WidgetConstants.DEFAULT_REGION_ID}/$lang/$from/$to"
         }
     }
 
@@ -193,9 +178,9 @@ class AvalancheForecastRepository(
 
     private fun buildCacheKey(regionId: String?, coordinates: Pair<Double, Double>?): String {
         return when {
-            coordinates != null -> "coord_${coordinates.first}_${coordinates.second}"
-            regionId != null -> "region_$regionId"
-            else -> "region_3011"
+            coordinates != null -> "coord_${coordinates.first}_${coordinates.second}_${com.appkungen.skredvarsel.apiLanguage()}"
+            regionId != null -> "region_${regionId}_${com.appkungen.skredvarsel.apiLanguage()}"
+            else -> "region_3011_${com.appkungen.skredvarsel.apiLanguage()}"
         }
     }
 
@@ -230,8 +215,15 @@ class AvalancheForecastRepository(
 
     private fun isCacheExpired(timestamp: Long): Boolean {
         val expiryTime = TimeUnit.HOURS.toMillis(CACHE_EXPIRY_HOURS)
-        return System.currentTimeMillis() - timestamp > expiryTime
+        val age = System.currentTimeMillis() - timestamp
+        // Utløpt etter en time, eller hvis den ble hentet før midnatt (ny dag = nye datoer)
+        val fetchedDay = java.time.Instant.ofEpochMilli(timestamp).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        return age > expiryTime || fetchedDay != java.time.LocalDate.now()
     }
+
+    /** Bufret varsel uten nettkall (for å vise noe med en gang). */
+    fun peekCached(regionId: String?, coordinates: Pair<Double, Double>?): CachedForecast? =
+        getCachedForecast(buildCacheKey(regionId, coordinates))
 
     /**
      * Clear all cached data

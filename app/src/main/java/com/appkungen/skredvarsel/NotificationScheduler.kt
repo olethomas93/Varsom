@@ -1,5 +1,7 @@
 package com.appkungen.skredvarsel
 
+import androidx.core.graphics.drawable.toBitmap
+
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -81,8 +83,8 @@ object NotificationScheduler {
 
     fun createNotificationChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val name = "Avalanche Forecast"
-            val descriptionText = "Daily avalanche danger level notifications"
+            val name = context.getString(R.string.notification_channel_name)
+            val descriptionText = context.getString(R.string.notification_channel_description)
             val importance = NotificationManager.IMPORTANCE_DEFAULT
             val channel = NotificationChannel(NOTIFICATION_CHANNEL_ID, name, importance).apply {
                 description = descriptionText
@@ -95,49 +97,32 @@ object NotificationScheduler {
 
     fun sendNotification(context: Context, regionName: String, dangerLevel: String, description: String) {
         createNotificationChannel(context)
-
-        // Create intent to open app/widget when notification is clicked
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            data = android.net.Uri.parse(WidgetConstants.VARSOM_URL)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        val level = Danger.level(dangerLevel)
+        // Trykk åpner appen med varselet
+        val intent = Intent(context, ForecastDetailActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
-
         val pendingIntent = PendingIntent.getActivity(
-            context,
-            0,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                PendingIntent.FLAG_IMMUTABLE
-            } else {
-                0
-            }
+            context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-
-        // Get appropriate icon and color based on danger level
-        val icon = DangerLevelMapper.getLevelIcon(dangerLevel)
-        val title = "Avalanche Warning: Level $dangerLevel"
-
-        val notificationText = "$regionName - $description"
-
+        val title = context.getString(
+            R.string.notification_title_fmt, Danger.name(context, level), Danger.label(level), regionName
+        )
         val builder = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
-            .setSmallIcon(R.drawable.level_0) // Use a small icon version
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(Danger.color(context, level))
+            .setLargeIcon(androidx.core.content.ContextCompat.getDrawable(context, Danger.icon(level))?.toBitmap(128, 128))
             .setContentTitle(title)
-            .setContentText(notificationText)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(notificationText))
+            .setContentText(description)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(description))
             .setPriority(getPriorityForDangerLevel(dangerLevel))
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
-
-        // Show notification
         with(NotificationManagerCompat.from(context)) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                if (context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
-                    android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                    notify(NOTIFICATION_ID, builder.build())
-                }
-            } else {
-                notify(NOTIFICATION_ID, builder.build())
-            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) notify(NOTIFICATION_ID, builder.build())
         }
     }
 
@@ -153,17 +138,13 @@ object NotificationScheduler {
 
 class AvalancheForecastReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
+        val pending = goAsync()
         Log.d("AvalancheForecast", "Notification receiver triggered")
 
         val widgetPrefs = WidgetPreferences(context)
         val httpClient = HttpClient()
 
-        val lang = Locale.getDefault()
-        val langCode = if (lang.toString().contains("nb")) {
-            WidgetConstants.LANG_CODE_NORWEGIAN
-        } else {
-            WidgetConstants.LANG_CODE_ENGLISH
-        }
+        val langCode = apiLanguage()
 
         val (yesterdayDate, dayAfterTomorrowDate) = getYesterdayAndDayAfterTomorrow()
 
@@ -171,21 +152,18 @@ class AvalancheForecastReceiver : BroadcastReceiver() {
         val url = buildApiUrl(widgetPrefs, langCode, yesterdayDate, dayAfterTomorrowDate)
 
         httpClient.makeRequest(url) { response, error ->
-            if (error != null) {
-                Log.e("AvalancheForecast", "Failed to fetch forecast", error)
-            } else {
-                response?.let {
-                    val list = parseJsonToArrayList(it)
-                    if (list != null && list.size >= 2) {
-                        val today = list[1] // Index 1 is today
-                        NotificationScheduler.sendNotification(
-                            context,
-                            today.RegionName,
-                            today.DangerLevel,
-                            today.MainText
-                        )
+            try {
+                if (error != null) {
+                    Log.e("AvalancheForecast", "Failed to fetch forecast", error)
+                } else if (response != null) {
+                    val list = parseJsonToArrayList(response)
+                    if (list.isNotEmpty()) {
+                        val today = list[todayIndex(list)]
+                        NotificationScheduler.sendNotification(context, today.RegionName, today.DangerLevel, today.MainText)
                     }
                 }
+            } finally {
+                pending.finish()
             }
         }
     }

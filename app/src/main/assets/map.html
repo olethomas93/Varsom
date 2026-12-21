@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<style>
+  :root { --bg: #ffffff; --fg: #1b1b1f; --dim: #5f6368; --sel: #2F5C8F; --shadow: 0 4px 18px rgba(0,0,0,.18); }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1e1f24; --fg: #e8e8ec; --dim: #a0a4aa; --sel: #a8c8ff; --shadow: 0 4px 18px rgba(0,0,0,.5); } }
+  html, body { margin: 0; height: 100%; font-family: system-ui, "Roboto", sans-serif; background: var(--bg); }
+  #map { position: absolute; inset: 0; }
+  .leaflet-container { background: #cfe3ef; }
+  .leaflet-control-attribution { font-size: 9px; }
+  @media (prefers-color-scheme: dark) {
+    .tiles { filter: invert(1) hue-rotate(180deg) brightness(.8) contrast(.9); }
+    .leaflet-container { background: #1b1b1b; }
+    .leaflet-control-attribution { background: rgba(30,31,36,.8) !important; color: #aaa; }
+  }
+  .days { position: absolute; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 1000; display: flex; gap: 4px;
+          background: var(--bg); padding: 4px; border-radius: 22px; box-shadow: var(--shadow); }
+  .days button { border: 0; background: transparent; color: var(--fg); font: 600 13px system-ui, sans-serif; padding: 9px 14px; border-radius: 18px; }
+  .days button.on { background: var(--sel); color: var(--bg); }
+  .fit { position: absolute; right: 12px; top: 12px; z-index: 1000; width: 44px; height: 44px; border-radius: 22px; border: 0;
+         background: var(--bg); color: var(--fg); box-shadow: var(--shadow); font-size: 20px; }
+  .lbl { display: flex; align-items: center; gap: 4px; white-space: nowrap; transform: translate(-50%, -50%); width: max-content; }
+  .lbl b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; font: 700 13px system-ui, sans-serif;
+           box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  .lbl span { font: 600 11px system-ui, sans-serif; color: #1b1b1f; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; }
+  @media (prefers-color-scheme: dark) { .lbl span { color: #f2f2f2; text-shadow: 0 0 3px #000, 0 0 3px #000; } }
+  .lbl.small span { display: none; }
+  .msg { position: absolute; top: 12px; left: 12px; right: 12px; z-index: 1000; background: var(--bg); color: var(--fg); border-radius: 14px;
+         padding: 10px 14px; box-shadow: var(--shadow); font-size: 13px; display: none; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="msg" id="msg"></div>
+<div class="days" id="days"></div>
+<button class="fit" onclick="fitNorway()" aria-label="Hele Norge">⤢</button>
+<script src="leaflet/leaflet.js"></script>
+<script>
+const COLORS = {0:"#B8BCC2",1:"#56B171",2:"#FFD046",3:"#FF9A24",4:"#E53935",5:"#1D1D1F"};
+const ON = l => l >= 4 ? "#fff" : "#1b1b1f";
+const map = L.map("map", { zoomControl: false, attributionControl: true, zoomSnap: 0.25 }).setView([66.5, 15], 4);
+const NORWAY = [[57.8, 4.5], [71.2, 31.5]];
+// Kartet kan starte i en skjult fane (størrelse 0): beregn på nytt når det blir synlig
+let touched = false;
+document.getElementById("map").addEventListener("pointerdown", () => touched = true);
+new ResizeObserver(() => {
+  map.invalidateSize();
+  if (!touched && map.getSize().y > 50) fitNorway();
+}).observe(document.getElementById("map"));
+L.tileLayer("https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/{z}/{y}/{x}.png",
+  { maxZoom: 14, className: "tiles", attribution: '© <a href="https://www.kartverket.no">Kartverket</a> · Varsom.no' }).addTo(map);
+
+let data = { regions: {}, days: [], selected: null }, day = 0, layer, labels = L.layerGroup().addTo(map), geo;
+
+function levelOf(id) { const r = data.regions[id]; return r ? (r.levels[day] ?? 0) : 0; }
+
+function draw() {
+  if (!geo) return;
+  if (layer) map.removeLayer(layer);
+  labels.clearLayers();
+  layer = L.geoJSON(geo, {
+    style: f => {
+      const l = levelOf(f.properties.id), sel = String(f.properties.id) === String(data.selected);
+      return { color: sel ? "#2F5C8F" : "#ffffff", weight: sel ? 3 : 1.2, fillColor: COLORS[l], fillOpacity: .62 };
+    },
+    onEachFeature: (f, lyr) => {
+      lyr.on("click", () => Android.pick(String(f.properties.id), data.regions[f.properties.id]?.name || f.properties.name));
+      const l = levelOf(f.properties.id), name = data.regions[f.properties.id]?.name || f.properties.name;
+      const c = lyr.getBounds().getCenter();
+      const m = L.marker(c, { interactive: false, icon: L.divIcon({ className: "", iconSize: null,
+        html: `<div class="lbl"><b style="background:${COLORS[l]};color:${ON(l)}">${l || "–"}</b><span>${name}</span></div>` }) });
+      labels.addLayer(m);
+    }
+  }).addTo(map);
+  layer.bringToBack();
+  updateLabelSize();
+}
+
+function updateLabelSize() {
+  document.querySelectorAll(".lbl").forEach(e => e.classList.toggle("small", map.getZoom() < 4.75));
+}
+map.on("zoomend", updateLabelSize);
+
+function renderDays() {
+  const el = document.getElementById("days"); el.innerHTML = "";
+  data.days.forEach((d, i) => {
+    const b = document.createElement("button"); b.textContent = d; if (i === day) b.className = "on";
+    b.onclick = () => { day = i; renderDays(); draw(); }; el.appendChild(b);
+  });
+}
+
+/** Kalles fra appen med faregrader og dagnavn. */
+function fitNorway() { map.invalidateSize(); map.fitBounds(NORWAY); }
+function setData(json) {
+  data = json; renderDays(); draw();
+  if (!touched) fitNorway();
+  document.getElementById("msg").style.display = "none";
+}
+function showMessage(t) { const m = document.getElementById("msg"); m.textContent = t; m.style.display = "block"; }
+
+fetch("regions.geojson").then(r => r.json()).then(g => {
+  geo = g;
+  // Svalbard ligger langt nord: start på fastlandet
+  if (map.getSize().y > 50) map.fitBounds(NORWAY);
+  draw();
+  Android.ready();
+});
+</script>
+</body>
+</html>

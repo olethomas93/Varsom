@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Kun i debug: viser widget-layoutene med eksempeldata, for visuell testing -->
+        <activity android:name="com.appkungen.skredvarsel.WidgetGalleryActivity" android:exported="true" />
+    </application>
+</manifest>

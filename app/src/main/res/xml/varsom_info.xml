@@ -3,30 +3,15 @@
     android:description="@string/app_widget_description"
     android:configure="com.appkungen.skredvarsel.Configure"
     android:widgetFeatures="reconfigurable|configuration_optional"
-    android:initialKeyguardLayout="@layout/varsom_large2"
-    android:initialLayout="@layout/configure"
+    android:initialLayout="@layout/widget_loading"
+    android:previewLayout="@layout/widget_small"
     android:previewImage="@drawable/widget_preview"
-    android:previewLayout="@layout/varsom_small"
-    android:resizeMode="vertical|horizontal"
-    android:updatePeriodMillis="1800000"
-
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0"
     android:minWidth="60dp"
     android:minHeight="60dp"
     android:minResizeWidth="60dp"
     android:minResizeHeight="60dp"
-    android:widgetCategory="home_screen"
-
     android:targetCellWidth="2"
     android:targetCellHeight="2"
-    >
-
-
-
-
-
-
-
-
-</appwidget-provider>
-
-
+    android:widgetCategory="home_screen" />

@@ -1,337 +1,337 @@
 package com.appkungen.skredvarsel
 
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.net.Uri
 import android.os.Bundle
-import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.cardview.widget.CardView
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import com.appkungen.skredvarsel.models.AvalancheProblem
+import com.appkungen.skredvarsel.models.AvalancheReport
+import com.appkungen.skredvarsel.models.DetailedAvalancheReport
+import com.appkungen.skredvarsel.models.MountainWeather
 import com.appkungen.varsomwidget.R
-import com.appkungen.skredvarsel.models.*
+import com.google.android.material.card.MaterialCardView
 import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 
+/** Varsel-fanen: dagens fare øverst, dagvalg og detaljene fra NVE. */
 class ForecastFragment : Fragment() {
-
-    private lateinit var forecasts: ArrayList<AvalancheReport>
-    private lateinit var detailedList: ArrayList<DetailedAvalancheReport>
-    private var selectedDayIndex = 1
-    private var regionId: String = "3011"
-    private val httpClient = HttpClient(NetworkModule.httpClient)
+    private var forecasts: List<AvalancheReport> = emptyList()
+    private var details: List<DetailedAvalancheReport> = emptyList()
+    private var selected = 0
+    private var detailsLoaded = false
+    /** Original → maskinoversatt tekst (tom hvis telefonen er på norsk). */
+    private val translations = HashMap<String, String>()
+    private var showOriginal = false
 
     companion object {
         private const val ARG_FORECASTS = "forecasts"
-        private const val ARG_REGION_ID = "region_id"
 
-        fun newInstance(forecasts: ArrayList<AvalancheReport>, regionId: String): ForecastFragment {
-            val fragment = ForecastFragment()
-            val args = Bundle()
-            args.putSerializable(ARG_FORECASTS, forecasts)
-            args.putString(ARG_REGION_ID, regionId)
-            fragment.arguments = args
-            return fragment
-        }
+        fun newInstance(forecasts: ArrayList<AvalancheReport>, @Suppress("UNUSED_PARAMETER") regionId: String = "") =
+            ForecastFragment().apply { arguments = Bundle().apply { putSerializable(ARG_FORECASTS, forecasts) } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        arguments?.let {
-            @Suppress("UNCHECKED_CAST")
-            forecasts = it.getSerializable(ARG_FORECASTS) as? ArrayList<AvalancheReport>
-                ?: ArrayList()
-            regionId = it.getString(ARG_REGION_ID) ?: "3011"
-        }
+        @Suppress("UNCHECKED_CAST", "DEPRECATION")
+        forecasts = (arguments?.getSerializable(ARG_FORECASTS) as? ArrayList<AvalancheReport>).orEmpty()
+        selected = savedInstanceState?.getInt("selected") ?: todayIndex(forecasts)
     }
 
-    override fun onCreateView(
-        inflater: LayoutInflater,
-        container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View? {
-        return inflater.inflate(R.layout.fragment_forecast, container, false)
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState); outState.putInt("selected", selected)
     }
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View =
+        inflater.inflate(R.layout.fragment_forecast, container, false)
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-
-        setupVarsomButton(view)
-        setupDaySelector(view)
-        loadDetailedForecast()
+        if (forecasts.isEmpty()) {
+            view.findViewById<View>(R.id.content).visibility = View.GONE
+            view.findViewById<View>(R.id.empty).visibility = View.VISIBLE
+            return
+        }
+        view.findViewById<View>(R.id.open_varsom_button).setOnClickListener {
+            val r = forecasts.getOrNull(selected) ?: return@setOnClickListener
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(varsomUrl(r))))
+        }
+        buildDaySelector(view)
+        showDay(selected)
+        loadDetails()
+        view.findViewById<View>(R.id.translate_button).setOnClickListener { onTranslateButton() }
     }
 
-    private fun setupVarsomButton(view: View) {
-        view.findViewById<Button>(R.id.open_varsom_button).setOnClickListener {
-            openVarsomWebsite()
+    private fun buildDaySelector(root: View) {
+        val row = root.findViewById<LinearLayout>(R.id.day_selector_container)
+        row.removeAllViews()
+        val inflater = LayoutInflater.from(requireContext())
+        forecasts.forEachIndexed { index, r ->
+            val card = inflater.inflate(R.layout.item_day, row, false) as MaterialCardView
+            val level = Danger.level(r.DangerLevel)
+            val ctx = requireContext()
+            card.findViewById<TextView>(R.id.day_label).text =
+                relativeDay(r.ValidFrom, getString(R.string.today), getString(R.string.tomorrow))
+            card.findViewById<TextView>(R.id.day_date).text = parseAndFormatDate(r.ValidFrom)
+            val num = card.findViewById<TextView>(R.id.day_level)
+            num.text = Danger.label(level)
+            num.setTextColor(Danger.onColor(ctx, level))
+            num.backgroundTintList = ColorStateList.valueOf(Danger.color(ctx, level))
+            card.isChecked = index == selected
+            card.contentDescription = "${card.findViewById<TextView>(R.id.day_label).text}: ${Danger.name(ctx, level)}"
+            card.setOnClickListener {
+                selected = index
+                for (k in 0 until row.childCount) (row.getChildAt(k) as MaterialCardView).isChecked = k == index
+                showDay(index)
+            }
+            row.addView(card)
         }
     }
 
-    private fun openVarsomWebsite() {
-        if (forecasts.isEmpty()) return
-
-        val report = forecasts[selectedDayIndex]
-        val regionName = report.RegionName.replace(" ", "%20")
-        val date = report.ValidFrom.substring(0, 10)
-
-        val url = "https://www.varsom.no/snoskred/varsling/varsel/$regionName/$date"
-
-        val browserIntent = android.content.Intent(
-            android.content.Intent.ACTION_VIEW,
-            android.net.Uri.parse(url)
-        )
-        browserIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-        startActivity(browserIntent)
-    }
-
-    private fun loadDetailedForecast() {
-        val lang = java.util.Locale.getDefault()
-        val langCode = if (lang.toString().contains("nb")) 1 else 2
-
-        val (yesterdayDate, dayAfterTomorrowDate) = getYesterdayAndDayAfterTomorrow()
-        val url = "${WidgetConstants.API_BASE_URL}/AvalancheWarningByRegion/detail/$regionId/$langCode/$yesterdayDate/$dayAfterTomorrowDate"
-
-        Log.d("ForecastFragment", "Loading detailed forecast from: $url")
-
-        httpClient.makeRequest(url) { response, error ->
-            if (error != null) {
-                Log.e("ForecastFragment", "Error loading detailed forecast", error)
-                activity?.runOnUiThread { updateDay(1) }
-            } else {
-                response?.let {
-                    try {
-                        val gson = Gson()
-                        val listType = object : TypeToken<ArrayList<DetailedAvalancheReport>>() {}.type
-                        detailedList = gson.fromJson(it, listType)
-                        activity?.runOnUiThread { updateDay(1) }
-                    } catch (e: Exception) {
-                        Log.e("ForecastFragment", "Error parsing detailed forecast", e)
-                        activity?.runOnUiThread { updateDay(1) }
-                    }
-                }
-            }
-        }
-    }
-
-    private fun setupDaySelector(rootView: View) {
-        val container = rootView.findViewById<LinearLayout>(R.id.day_selector_container)
-        container.removeAllViews()
-
-        forecasts.forEachIndexed { index, report ->
-            val cardView = CardView(requireContext()).apply {
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    marginEnd = 12
-                }
-                radius = 12f
-                cardElevation = if (index == selectedDayIndex) 8f else 4f
-                setCardBackgroundColor(requireContext().getColor(android.R.color.transparent))
-            }
-
-            val innerLayout = LinearLayout(requireContext()).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = android.view.Gravity.CENTER
-                setPadding(20, 16, 20, 16)
-                setBackgroundResource(DangerLevelMapper.getWarningDrawable(report.DangerLevel))
-                alpha = if (index == selectedDayIndex) 1.0f else 0.7f
-            }
-
-            val dangerText = TextView(requireContext()).apply {
-                text = report.DangerLevel
-                textSize = 32f
-                setTextColor(requireContext().getColor(android.R.color.white))
-                gravity = android.view.Gravity.CENTER
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setShadowLayer(4f, 0f, 2f, requireContext().getColor(android.R.color.black))
-            }
-
-            val dateText = TextView(requireContext()).apply {
-                text = parseAndFormatDate(report.ValidFrom)
-                textSize = 12f
-                setTextColor(requireContext().getColor(android.R.color.white))
-                gravity = android.view.Gravity.CENTER
-                setPadding(0, 4, 0, 0)
-            }
-
-            innerLayout.addView(dangerText)
-            innerLayout.addView(dateText)
-            cardView.addView(innerLayout)
-
-            cardView.setOnClickListener {
-                selectedDayIndex = index
-                updateDay(index)
-                setupDaySelector(rootView)
-            }
-
-            container.addView(cardView)
-        }
-    }
-
-    private fun updateDay(index: Int) {
+    private fun showDay(index: Int) {
         val view = view ?: return
-        val report = forecasts[index]
+        val r = forecasts.getOrNull(index) ?: return
+        val ctx = requireContext()
+        val level = Danger.level(r.DangerLevel)
+        val fg = Danger.onColor(ctx, level)
+        view.findViewById<MaterialCardView>(R.id.preview_card).setCardBackgroundColor(Danger.color(ctx, level))
+        view.findViewById<ImageView>(R.id.preview_risk_image).setImageResource(Danger.icon(level))
+        view.findViewById<DangerScaleView>(R.id.preview_scale).level = level
+        view.findViewById<TextView>(R.id.preview_risk_number).apply { text = Danger.label(level); setTextColor(fg) }
+        view.findViewById<TextView>(R.id.preview_level_name).apply {
+            text = if (level == 0) getString(R.string.not_published) else Danger.name(ctx, level); setTextColor(fg)
+        }
+        view.findViewById<TextView>(R.id.preview_area_name).apply { text = r.RegionName; setTextColor(fg) }
+        view.findViewById<TextView>(R.id.preview_date).apply { text = parseDateString(r.ValidFrom); setTextColor(fg) }
+        val published = publishClock(r.PublishTime)
+        view.findViewById<TextView>(R.id.preview_day).apply {
+            text = if (published.isNotEmpty()) getString(R.string.widget_published, published) else ""
+            setTextColor(fg)
+        }
+        val detail = details.firstOrNull { it.validFrom.take(10) == r.ValidFrom.take(10) }
+        if (detail != null) displayDetailedInfo(detail)
+        else if (detailsLoaded) showSimple(r)
+    }
 
-        view.findViewById<TextView>(R.id.preview_risk_number).text = report.DangerLevel
-        view.findViewById<TextView>(R.id.preview_area_name).text = report.RegionName
-        view.findViewById<TextView>(R.id.preview_day).text = parseDayName(report.ValidFrom)
-        view.findViewById<TextView>(R.id.preview_date).text = parseDateString(report.ValidFrom)
-
-        view.findViewById<ImageView>(R.id.preview_risk_image)
-            .setImageResource(DangerLevelMapper.getLevelIcon(report.DangerLevel))
-
-        view.findViewById<CardView>(R.id.preview_card)
-            .setCardBackgroundColor(requireContext().getColor(
-                when(report.DangerLevel) {
-                    "0" -> android.R.color.darker_gray
-                    "1" -> android.R.color.holo_green_dark
-                    "2" -> android.R.color.holo_orange_light
-                    "3" -> android.R.color.holo_orange_dark
-                    "4" -> android.R.color.holo_red_dark
-                    else -> android.R.color.darker_gray
+    /** Henter detaljert varsel (skredproblemer, vær osv.) for samme område og datoer. */
+    private fun loadDetails() {
+        val source = WidgetSource.load(requireContext())
+        val first = forecasts.first()
+        val base = WidgetConstants.API_BASE_URL
+        val range = "${apiLanguage()}/${apiDate(-1)}/${apiDate(2)}"
+        // Regionen fra selve varselet: tidligere ble Tromsø brukt når widgeten fulgte posisjon
+        val regionId = first.RegionId?.toString() ?: source.regionId
+        val url = if (regionId != null) "$base/AvalancheWarningByRegion/Detail/$regionId/$range"
+        else source.coordinates?.let { "$base/AvalancheWarningByCoordinates/Detail/${it.first}/${it.second}/$range" }
+        if (url == null) { detailsLoaded = true; showDay(selected); return }
+        viewLifecycleOwner.lifecycleScope.launch {
+            details = runCatching {
+                withContext(Dispatchers.IO) {
+                    val conn = URL(url).openConnection() as HttpURLConnection
+                    conn.connectTimeout = 10_000; conn.readTimeout = 20_000
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    Gson().fromJson(body, Array<DetailedAvalancheReport>::class.java).toList()
                 }
-            ))
-
-        if (::detailedList.isInitialized && index < detailedList.size) {
-            displayDetailedInfo(detailedList[index])
+            }.getOrDefault(emptyList())
+            detailsLoaded = true
+            showDay(selected)
+            prepareTranslation()
         }
     }
 
-    private fun displayDetailedInfo(detailedReport: DetailedAvalancheReport) {
+    // ---------- Maskinoversettelse ----------
+
+    private fun tx(text: String): String = if (showOriginal) text else translations[text] ?: text
+
+    /** Alle tekster i varselet som kan oversettes. */
+    private fun translatableTexts(): List<String> = buildList {
+        forecasts.forEach { add(it.MainText) }
+        details.forEach { d ->
+            listOfNotNull(d.mainText, d.avalancheDanger, d.snowSurface, d.currentWeakLayers,
+                d.latestAvalancheActivity, d.latestObservations, d.mountainWeather?.let { buildWeatherText(it) }).forEach(::add)
+            d.avalancheProblems.orEmpty().forEach { p ->
+                listOfNotNull(p.typeName, p.summaryText?.trim()?.replace(Regex("\\s{2,}"), " "), p.causeName, p.triggerName, p.sizeName, p.extName, p.propagationName).forEach(::add)
+            }
+        }
+    }.filter { it.isNotBlank() }.distinct()
+
+    private enum class TState { HIDDEN, OFFER, WORKING, DONE, FAILED }
+
+    private fun setTranslateState(state: TState) {
         val view = view ?: return
-
-        // Clear all containers
-        view.findViewById<LinearLayout>(R.id.oppsummering_container).removeAllViews()
-        view.findViewById<LinearLayout>(R.id.skredfare_container).removeAllViews()
-        view.findViewById<LinearLayout>(R.id.skredproblemer_container).removeAllViews()
-        view.findViewById<LinearLayout>(R.id.snow_weather_container).removeAllViews()
-        view.findViewById<LinearLayout>(R.id.advice_container).removeAllViews()
-        view.findViewById<LinearLayout>(R.id.observations_container).removeAllViews()
-
-        // 1. OPPSUMMERING - MainText
-        if (!detailedReport.mainText.isNullOrBlank()) {
-            addSectionCard(view.findViewById(R.id.oppsummering_container),
-                null, detailedReport.mainText)
-        } else {
-            addSectionCard(view.findViewById(R.id.oppsummering_container),
-                null, "Ingen oppsummering tilgjengelig.")
-        }
-
-        // 2. SKREDFAREVURDERING - Avalanche Danger
-        if (!detailedReport.avalancheDanger.isNullOrBlank()) {
-            addSectionCard(view.findViewById(R.id.skredfare_container),
-                null, detailedReport.avalancheDanger)
-        } else {
-            addSectionCard(view.findViewById(R.id.skredfare_container),
-                null, "Ingen skredfarevurdering tilgjengelig.")
-        }
-
-        // 3. SKREDPROBLEMER - Avalanche Problems
-        val problemsContainer = view.findViewById<LinearLayout>(R.id.skredproblemer_container)
-        detailedReport.avalancheProblems?.let { problems ->
-            if (problems.isNotEmpty()) {
-                problems.forEach { problem ->
-                    addProblemCard(problemsContainer, problem)
-                }
-            } else {
-                addSectionCard(problemsContainer,
-                    null, "Ingen spesifikke skredproblemer rapportert for denne dagen.")
+        val bar = view.findViewById<View>(R.id.translate_bar)
+        val text = view.findViewById<TextView>(R.id.translate_text)
+        val button = view.findViewById<com.google.android.material.button.MaterialButton>(R.id.translate_button)
+        val progress = view.findViewById<View>(R.id.translate_progress)
+        val lang = ForecastTranslator.targetDisplayName()
+        bar.visibility = if (state == TState.HIDDEN) View.GONE else View.VISIBLE
+        progress.visibility = if (state == TState.WORKING) View.VISIBLE else View.GONE
+        button.visibility = if (state == TState.WORKING) View.GONE else View.VISIBLE
+        when (state) {
+            TState.OFFER -> { text.text = getString(R.string.translate_offer, lang); button.setText(R.string.translate_download) }
+            TState.WORKING -> text.setText(R.string.translate_working)
+            TState.DONE -> {
+                text.text = getString(R.string.translate_done, lang)
+                button.setText(if (showOriginal) R.string.translate_show_translation else R.string.translate_show_original)
             }
-        } ?: run {
-            addSectionCard(problemsContainer,
-                null, "Ingen skredproblemdata tilgjengelig.")
+            TState.FAILED -> { text.setText(R.string.translate_failed); button.setText(R.string.retry) }
+            TState.HIDDEN -> Unit
         }
+        bar.tag = state
+    }
 
-        // 4. SNØDEKKE OG FJELLVÆR
-        val snowWeatherContainer = view.findViewById<LinearLayout>(R.id.snow_weather_container)
-        var hasSnowWeatherData = false
-
-        // Snow Surface
-        if (!detailedReport.snowSurface.isNullOrBlank()) {
-            addSectionCard(snowWeatherContainer, "Snøoverflate", detailedReport.snowSurface)
-            hasSnowWeatherData = true
+    /** Oversett automatisk hvis språkmodellene allerede finnes, ellers tilby nedlasting. */
+    private fun prepareTranslation() {
+        if (ForecastTranslator.target() == null) { setTranslateState(TState.HIDDEN); return }
+        viewLifecycleOwner.lifecycleScope.launch {
+            if (ForecastTranslator.isReady()) runTranslation() else setTranslateState(TState.OFFER)
         }
+    }
 
-        // Current Weak Layers
-        if (!detailedReport.currentWeakLayers.isNullOrBlank()) {
-            addSectionCard(snowWeatherContainer, "Svake lag", detailedReport.currentWeakLayers)
-            hasSnowWeatherData = true
-        }
-
-        // Mountain Weather
-        detailedReport.mountainWeather?.let { weather ->
-            val weatherText = buildWeatherText(weather)
-            if (weatherText.isNotBlank()) {
-                addSectionCard(snowWeatherContainer, "Fjellvær", weatherText)
-                hasSnowWeatherData = true
+    private fun onTranslateButton() {
+        when (view?.findViewById<View>(R.id.translate_bar)?.tag) {
+            TState.DONE -> { showOriginal = !showOriginal; setTranslateState(TState.DONE); showDay(selected) }
+            else -> viewLifecycleOwner.lifecycleScope.launch {
+                setTranslateState(TState.WORKING)
+                if (ForecastTranslator.download()) runTranslation() else setTranslateState(TState.FAILED)
             }
         }
+    }
 
-        if (!hasSnowWeatherData) {
-            addSectionCard(snowWeatherContainer, null, "Ingen snø- og værdata tilgjengelig.")
+    private suspend fun runTranslation() {
+        setTranslateState(TState.WORKING)
+        val ctx = context ?: return
+        for (t in translatableTexts()) {
+            ForecastTranslator.translate(ctx, t)?.let { translations[t] = it }
         }
+        if (translations.isEmpty()) { setTranslateState(TState.HIDDEN); return }
+        setTranslateState(TState.DONE)
+        showDay(selected)
+        WidgetRefreshWorker.refreshNow(ctx) // widgeten viser oversatt hovedtekst
+    }
 
-        // 5. RÅD - Latest Avalanche Activity
-        if (!detailedReport.latestAvalancheActivity.isNullOrBlank()) {
-            addSectionCard(view.findViewById(R.id.advice_container),
-                "Siste skredaktivitet", detailedReport.latestAvalancheActivity)
-        } else {
-            addSectionCard(view.findViewById(R.id.advice_container),
-                null, "Ingen råd tilgjengelig for denne dagen.")
-        }
+    private fun containers(view: View) = listOf(
+        R.id.oppsummering_container, R.id.skredfare_container, R.id.skredproblemer_container,
+        R.id.snow_weather_container, R.id.advice_container, R.id.observations_container,
+    ).map { view.findViewById<LinearLayout>(it) }
 
-        // 6. OBSERVASJONER SISTE 3 DØGN
-        if (!detailedReport.latestObservations.isNullOrBlank()) {
-            addSectionCard(view.findViewById(R.id.observations_container),
-                null, detailedReport.latestObservations)
-        } else {
-            addSectionCard(view.findViewById(R.id.observations_container),
-                null, "Ingen observasjoner rapportert de siste 3 døgnene.")
-        }
+    /** Uten detaljer (f.eks. uten nett): vis hovedteksten fra widgetens varsel. */
+    private fun showSimple(r: AvalancheReport) {
+        val view = view ?: return
+        containers(view).forEach { it.removeAllViews() }
+        view.findViewById<View>(R.id.details_loading).visibility = View.GONE
+        addSectionCard(view.findViewById(R.id.oppsummering_container), null, tx(r.MainText).ifBlank { "–" })
+        setSectionVisible(view, R.id.oppsummering_container, true)
+        listOf(R.id.skredfare_container, R.id.skredproblemer_container, R.id.snow_weather_container,
+            R.id.advice_container, R.id.observations_container).forEach { setSectionVisible(view, it, false) }
+    }
+
+    private fun setSectionVisible(view: View, containerId: Int, visible: Boolean) {
+        // Hver seksjon ligger i en egen ramme sammen med overskriften sin
+        (view.findViewById<View>(containerId).parent as View).visibility = if (visible) View.VISIBLE else View.GONE
+    }
+
+    private fun displayDetailedInfo(d: DetailedAvalancheReport) {
+        val view = view ?: return
+        view.findViewById<View>(R.id.details_loading).visibility = View.GONE
+        containers(view).forEach { it.removeAllViews() }
+        val summary = view.findViewById<LinearLayout>(R.id.oppsummering_container)
+        val danger = view.findViewById<LinearLayout>(R.id.skredfare_container)
+        val problems = view.findViewById<LinearLayout>(R.id.skredproblemer_container)
+        val snow = view.findViewById<LinearLayout>(R.id.snow_weather_container)
+        val activity = view.findViewById<LinearLayout>(R.id.advice_container)
+        val obs = view.findViewById<LinearLayout>(R.id.observations_container)
+
+        d.mainText?.takeIf { it.isNotBlank() }?.let { addSectionCard(summary, null, tx(it)) }
+        d.avalancheDanger?.takeIf { it.isNotBlank() }?.let { addSectionCard(danger, null, tx(it)) }
+        d.avalancheProblems.orEmpty().forEach { addProblemCard(problems, it) }
+        d.snowSurface?.takeIf { it.isNotBlank() }?.let { addSectionCard(snow, getString(R.string.snow_surface), tx(it)) }
+        d.currentWeakLayers?.takeIf { it.isNotBlank() }?.let { addSectionCard(snow, getString(R.string.weak_layers), tx(it)) }
+        d.mountainWeather?.let { buildWeatherText(it) }?.takeIf { it.isNotBlank() }
+            ?.let { addSectionCard(snow, getString(R.string.mountain_weather), tx(it)) }
+        d.latestAvalancheActivity?.takeIf { it.isNotBlank() }?.let { addSectionCard(activity, null, tx(it)) }
+        d.latestObservations?.takeIf { it.isNotBlank() }?.let { addSectionCard(obs, null, tx(it)) }
+        // Skjul tomme seksjoner i stedet for å vise «ingen data»-kort
+        listOf(summary, danger, problems, snow, activity, obs).forEach { setSectionVisible(view, it.id, it.childCount > 0) }
     }
 
     private fun addSectionCard(container: LinearLayout, title: String?, content: String) {
-        val card = LayoutInflater.from(requireContext())
-            .inflate(R.layout.view_info_card, container, false)
-
-        if (title != null) {
-            card.findViewById<TextView>(R.id.card_title).text = title
-            card.findViewById<TextView>(R.id.card_title).visibility = View.VISIBLE
-        } else {
-            card.findViewById<TextView>(R.id.card_title).visibility = View.GONE
+        val card = LayoutInflater.from(requireContext()).inflate(R.layout.view_info_card, container, false)
+        card.findViewById<TextView>(R.id.card_title).apply {
+            text = title.orEmpty(); visibility = if (title == null) View.GONE else View.VISIBLE
         }
-
         card.findViewById<TextView>(R.id.card_content).text = content
         container.addView(card)
     }
 
     private fun addProblemCard(container: LinearLayout, problem: AvalancheProblem) {
-        val problemCard = LayoutInflater.from(requireContext())
-            .inflate(R.layout.view_problem, container, false)
-
-        problemCard.findViewById<TextView>(R.id.problem_title).text =
-            problem.typeName ?: "Skredproblem"
-
-        val description = buildString {
-            problem.causeName?.let { append("Årsak: $it\n") }
-            problem.triggerName?.let { append("Utløsning: $it\n") }
-            problem.sizeName?.let { append("Størrelse: $it\n") }
-            problem.extName?.let { append("Utbredelse: $it\n") }
-            problem.propagationName?.let { append("Propogering: $it\n") }
-            problem.validExpositions?.let { append("Himmelretninger: $it\n") }
-            if (problem.exposedHeight1 != null && problem.exposedHeight2 != null) {
-                append("Høyde: ${problem.exposedHeight1}-${problem.exposedHeight2}m")
-            }
+        val card = LayoutInflater.from(requireContext()).inflate(R.layout.view_problem, container, false)
+        card.findViewById<TextView>(R.id.problem_title).text = tx(problem.typeName ?: getString(R.string.skredproblemer))
+        problem.dangerLevel?.let { card.findViewById<View>(R.id.problem_stripe).setBackgroundColor(Danger.color(requireContext(), it)) }
+        card.findViewById<TextView>(R.id.problem_summary).apply {
+            val t = problem.summaryText?.trim()?.replace(Regex("\\s{2,}"), " ")
+            if (t.isNullOrBlank()) visibility = View.GONE else text = tx(t)
         }
+        card.findViewById<TextView>(R.id.problem_cause).apply {
+            if (problem.causeName.isNullOrBlank()) visibility = View.GONE else text = tx(problem.causeName)
+        }
+        val rows = buildList {
+            problem.triggerName?.let { add(getString(R.string.p_trigger) to it) }
+            problem.sizeName?.let { add(getString(R.string.p_size) to it) }
+            problem.extName?.let { add(getString(R.string.p_extent) to it) }
+            problem.propagationName?.let { add(getString(R.string.p_propagation) to it) }
+            expositions(problem.validExpositions)?.let { add(getString(R.string.p_aspects) to it) }
+        }
+        card.findViewById<ImageView>(R.id.problem_icon).setImageResource(ProblemIcons.forType(problem.typeId, problem.typeName))
+        val rose = card.findViewById<ExpositionRoseView>(R.id.problem_rose)
+        val code = problem.validExpositions.orEmpty()
+        if (code.length >= 8) {
+            rose.code = code
+            rose.contentDescription = getString(R.string.p_aspects) + ": " + expositions(code).orEmpty()
+        } else rose.visibility = View.GONE
+        val heightText = heights(problem)
+        val fill = problem.exposedHeightFill ?: 0
+        if (heightText != null && fill in 1..4) {
+            card.findViewById<HeightView>(R.id.problem_height).fill = fill
+            card.findViewById<TextView>(R.id.problem_height_text).text = heightText
+        } else {
+            card.findViewById<View>(R.id.problem_height_box).visibility = View.GONE
+            heightText?.let { /* vis som tekst hvis grafikken ikke kan tegnes */ }
+        }
+        card.findViewById<TextView>(R.id.problem_description).text =
+            rows.joinToString("\n") { (k, v) -> "$k: ${tx(v)}" }.ifEmpty { "–" }
+        container.addView(card)
+    }
 
-        problemCard.findViewById<TextView>(R.id.problem_description).text =
-            description.ifEmpty { "Ingen ytterligere detaljer tilgjengelig." }
+    /** «00011100» (N, NØ, Ø, SØ, S, SV, V, NV) → «SØ, S, SV». Før ble rå sifre vist. */
+    private fun expositions(code: String?): String? {
+        if (code.isNullOrBlank() || code.length < 8) return code?.takeIf { it.isNotBlank() }
+        val names = resources.getStringArray(R.array.aspects)
+        return code.take(8).mapIndexedNotNull { i, c -> if (c == '1') names[i] else null }
+            .joinToString(", ").ifEmpty { null }
+    }
 
-        container.addView(problemCard)
+    /** «↑ 500 m», «↓ 500 m», «500–1000 m» ut fra hvilken del av fjellet som er utsatt. */
+    private fun heights(p: AvalancheProblem): String? {
+        val h1 = p.exposedHeight1?.takeIf { it >= 0 } ?: return null
+        val h2 = p.exposedHeight2?.takeIf { it > 0 && it != h1 }
+        return when (p.exposedHeightFill) {
+            1 -> "↑ $h1 m"
+            2 -> "↓ $h1 m"
+            3 -> if (h2 != null) "${minOf(h1, h2)}–${maxOf(h1, h2)} m" else "$h1 m"
+            4 -> if (h2 != null) "↓ ${minOf(h1, h2)} m · ↑ ${maxOf(h1, h2)} m" else "$h1 m"
+            else -> if (h2 != null) "$h1–$h2 m" else "$h1 m"
+        }
     }
 
     private fun buildWeatherText(weather: MountainWeather): String {
@@ -357,17 +357,17 @@ class ForecastFragment : Fragment() {
             weather.measurementTypes?.sortedBy { it.sortOrder }?.forEach { measurementType ->
                 when (measurementType.name) {
                     "Rainfall" -> {
-                        append("🌧️ Nedbør\n")
+                        append("🌧️ ${getString(R.string.w_rain)}\n")
                         measurementType.subTypes?.forEach { subType ->
                             when (subType.name) {
-                                "Average" -> append("Gjennomsnitt: ${subType.value} mm\n")
-                                "Most exposed area" -> append("Mest utsatte områder: ${subType.value} mm\n")
+                                "Average" -> append(getString(R.string.w_avg_fmt, subType.value) + "\n")
+                                "Most exposed area" -> append(getString(R.string.w_exposed_fmt, subType.value) + "\n")
                             }
                         }
                         append("\n")
                     }
                     "Wind" -> {
-                        append("🌬️ Vind\n")
+                        append("🌬️ ${getString(R.string.w_wind)}\n")
                         var direction = ""
                         var speed = ""
                         measurementType.subTypes?.forEach { subType ->
@@ -376,12 +376,12 @@ class ForecastFragment : Fragment() {
                                 "Speed" -> speed = subType.value ?: ""
                             }
                         }
-                        if (speed.isNotEmpty()) append("Styrke: $speed\n")
-                        if (direction.isNotEmpty()) append("Retning: $direction\n")
+                        if (speed.isNotEmpty()) append(getString(R.string.w_speed_fmt, speed) + "\n")
+                        if (direction.isNotEmpty()) append(getString(R.string.w_dir_fmt, direction) + "\n")
                         append("\n")
                     }
                     "Temperature" -> {
-                        append("🌡️ Temperatur\n")
+                        append("🌡️ ${getString(R.string.w_temp)}\n")
                         var min = ""
                         var max = ""
                         var elevation = ""
@@ -393,16 +393,16 @@ class ForecastFragment : Fragment() {
                             }
                         }
                         if (min.isNotEmpty() && max.isNotEmpty()) {
-                            append("$min°C til $max°C")
+                            append(getString(R.string.w_temp_fmt, min, max))
                             if (elevation.isNotEmpty()) {
-                                append(" på ${elevation}m o.h.")
+                                append(" " + getString(R.string.w_at_fmt, elevation))
                             }
                             append("\n")
                         }
                         append("\n")
                     }
                     "Freezing Level" -> {
-                        append("❄️ Frysepunkt\n")
+                        append("❄️ ${getString(R.string.w_freezing)}\n")
                         var elevation = ""
                         var timeEnd = ""
                         measurementType.subTypes?.forEach { subType ->
@@ -412,16 +412,16 @@ class ForecastFragment : Fragment() {
                             }
                         }
                         if (elevation.isNotEmpty()) {
-                            append("${elevation}m o.h.")
+                            append(getString(R.string.w_masl_fmt, elevation))
                             if (timeEnd.isNotEmpty()) {
-                                append(" (frem til kl. $timeEnd)")
+                                append(" " + getString(R.string.w_until_fmt, timeEnd))
                             }
                             append("\n")
                         }
                         append("\n")
                     }
                     "Rain/Snow Line Altitude" -> {
-                        append("🌨️ Regn/Snøgrense\n")
+                        append("🌨️ ${getString(R.string.w_snowline)}\n")
                         var elevation = ""
                         var timeStart = ""
                         var timeEnd = ""
@@ -433,11 +433,11 @@ class ForecastFragment : Fragment() {
                             }
                         }
                         if (elevation.isNotEmpty()) {
-                            append("${elevation}m o.h.")
+                            append(getString(R.string.w_masl_fmt, elevation))
                             if (timeStart.isNotEmpty() && timeEnd.isNotEmpty()) {
-                                append(" (kl. $timeStart-$timeEnd)")
+                                append(" " + getString(R.string.w_period_fmt, timeStart, timeEnd))
                             } else if (timeEnd.isNotEmpty()) {
-                                append(" (frem til kl. $timeEnd)")
+                                append(" " + getString(R.string.w_until_fmt, timeEnd))
                             }
                             append("\n")
                         }
@@ -447,15 +447,10 @@ class ForecastFragment : Fragment() {
             }
 
             weather.cloudCover?.let {
-                append("☁️ Skydekke: ")
+                append("☁️ ${getString(R.string.w_cloud)}: ")
                 append(it)
                 append("\n")
             }
         }.trim()
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        httpClient.cancelAll()
     }
 }

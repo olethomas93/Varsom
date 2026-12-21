@@ -1,83 +1,127 @@
 <resources>
-    <string name="app_name">Varsom Skredvarsel Widget</string>
-    <string name="appwidget_text">EXAMPLE</string>
-    <string name="add_widget">Add widget</string>
-    <string name="app_widget_description">Viser dagens skredfare for valgt region</string>
-    <string name="risk_description_placeholder" />
-    <string name="widget_title">Skredvarsel</string>
+    <string name="app_name">Skredvarsel</string>
+    <string name="app_widget_description">Dagens skredfare for din region eller posisjon</string>
 
-    <string name="area_name">Tromsø</string>
-    <string name="notification_channel_name">Daglig Skredvarsel</string>
-    <string name="notification_channel_description">Daglige varsler om skredfare</string>
-    <string name="title_activity_configure">ConfigureActivity</string>
-    <!-- Strings used for fragments for navigation -->
-    <string name="first_fragment_label">First Fragment</string>
-    <string name="second_fragment_label">Second Fragment</string>
-    <string name="next">Next</string>
-    <string name="previous">Previous</string>
-    <!-- Widget Error Messages -->
-    <string name="widget_error_title">Kunne ikke laste data</string>
+    <!-- Faregrader -->
+    <string name="danger_0">Ikke vurdert</string>
+    <string name="danger_1">Liten</string>
+    <string name="danger_2">Moderat</string>
+    <string name="danger_3">Betydelig</string>
+    <string name="danger_4">Stor</string>
+    <string name="danger_5">Meget stor</string>
+    <string name="danger_level_fmt">Faregrad %1$s</string>
+    <string name="not_published">Ikke publisert</string>
+
+    <!-- Dager -->
+    <string name="today">I dag</string>
+    <string name="tomorrow">I morgen</string>
+
+    <!-- Widget -->
+    <string name="widget_loading">Henter skredvarsel…</string>
+    <string name="widget_refresh">Oppdater</string>
+    <string name="widget_updated">Oppdatert %1$s</string>
+    <string name="widget_published">Varslet kl. %1$s</string>
+    <string name="widget_stale">Frakoblet · viser varsel fra %1$s</string>
+    <string name="widget_error_title">Kunne ikke hente varsel</string>
     <string name="widget_error_message">Trykk for å prøve igjen</string>
     <string name="widget_error_no_network">Ingen internettforbindelse</string>
     <string name="widget_error_timeout">Forespørselen tok for lang tid</string>
-    <string name="widget_error_not_found">Data ikke funnet</string>
-    <string name="widget_error_server">Serverfeil</string>
-    <string name="widget_last_update">Sist oppdatert: %s</string>
+    <string name="widget_error_not_found">Fant ikke varsel</string>
+    <string name="widget_error_server">Feil hos NVE – prøv igjen senere</string>
+    <string name="widget_error_generic">Kunne ikke laste data</string>
+    <string name="widget_error_not_enough">Ikke nok data i varselet</string>
+    <string name="widget_last_update">Sist oppdatert %1$s</string>
+    <string name="my_position">Min posisjon</string>
+    <string name="source_varsom">Kilde: Varsom.no</string>
+    <string name="time_just_now">nå nettopp</string>
+    <string name="time_minutes">%1$d min siden</string>
+    <string name="time_hours">%1$d t siden</string>
+    <string name="time_yesterday">i går</string>
+    <string name="time_days">%1$d dager siden</string>
 
-    <!-- Widget Loading -->
-    <string name="widget_loading">Laster…</string>
+    <!-- Velg område -->
+    <string name="choose_area">Velg område</string>
+    <string name="use_my_position">Bruk min posisjon</string>
+    <string name="use_my_position_desc">Varselet følger regionen du er i</string>
+    <string name="search_region">Søk etter region</string>
+    <string name="regions_header">Varslingsregioner</string>
+    <string name="regions_days">I dag · i morgen · overmorgen</string>
+    <string name="loading_regions">Henter regioner…</string>
+    <string name="regions_failed">Kunne ikke hente regioner. Sjekk nettet og prøv igjen.</string>
+    <string name="retry">Prøv igjen</string>
+    <string name="no_regions_match">Ingen regioner passer søket</string>
+    <string name="selected_fmt">Valgt: %1$s</string>
+    <string name="current_choice">Widgeten viser</string>
+    <string name="finding_position">Finner posisjonen din…</string>
+    <string name="location_denied">Appen trenger posisjon for å finne regionen din</string>
+    <string name="location_unavailable">Fant ikke posisjonen din. Er posisjon slått på?</string>
+    <string name="location_settings">Åpne innstillinger</string>
+    <string name="notifications">Daglig varsel</string>
 
-    <!-- Widget Refresh -->
-    <string name="widget_refresh">Oppdater</string>
-    <string name="lorem_ipsum">
-        Lorem ipsum dolor sit amet, consectetur adipiscing elit. Nam in scelerisque sem. Mauris
-        volutpat, dolor id interdum ullamcorper, risus dolor egestas lectus, sit amet mattis purus
-        dui nec risus. Maecenas non sodales nisi, vel dictum dolor. Class aptent taciti sociosqu ad
-        litora torquent per conubia nostra, per inceptos himenaeos. Suspendisse blandit eleifend
-        diam, vel rutrum tellus vulputate quis. Aliquam eget libero aliquet, imperdiet nisl a,
-        ornare ex. Sed rhoncus est ut libero porta lobortis. Fusce in dictum tellus.\n\n
-        Suspendisse interdum ornare ante. Aliquam nec cursus lorem. Morbi id magna felis. Vivamus
-        egestas, est a condimentum egestas, turpis nisl iaculis ipsum, in dictum tellus dolor sed
-        neque. Morbi tellus erat, dapibus ut sem a, iaculis tincidunt dui. Interdum et malesuada
-        fames ac ante ipsum primis in faucibus. Curabitur et eros porttitor, ultricies urna vitae,
-        molestie nibh. Phasellus at commodo eros, non aliquet metus. Sed maximus nisl nec dolor
-        bibendum, vel congue leo egestas.\n\n
-        Sed interdum tortor nibh, in sagittis risus mollis quis. Curabitur mi odio, condimentum sit
-        amet auctor at, mollis non turpis. Nullam pretium libero vestibulum, finibus orci vel,
-        molestie quam. Fusce blandit tincidunt nulla, quis sollicitudin libero facilisis et. Integer
-        interdum nunc ligula, et fermentum metus hendrerit id. Vestibulum lectus felis, dictum at
-        lacinia sit amet, tristique id quam. Cras eu consequat dui. Suspendisse sodales nunc ligula,
-        in lobortis sem porta sed. Integer id ultrices magna, in luctus elit. Sed a pellentesque
-        est.\n\n
-        Aenean nunc velit, lacinia sed dolor sed, ultrices viverra nulla. Etiam a venenatis nibh.
-        Morbi laoreet, tortor sed facilisis varius, nibh orci rhoncus nulla, id elementum leo dui
-        non lorem. Nam mollis ipsum quis auctor varius. Quisque elementum eu libero sed commodo. In
-        eros nisl, imperdiet vel imperdiet et, scelerisque a mauris. Pellentesque varius ex nunc,
-        quis imperdiet eros placerat ac. Duis finibus orci et est auctor tincidunt. Sed non viverra
-        ipsum. Nunc quis augue egestas, cursus lorem at, molestie sem. Morbi a consectetur ipsum, a
-        placerat diam. Etiam vulputate dignissim convallis. Integer faucibus mauris sit amet finibus
-        convallis.\n\n
-        Phasellus in aliquet mi. Pellentesque habitant morbi tristique senectus et netus et
-        malesuada fames ac turpis egestas. In volutpat arcu ut felis sagittis, in finibus massa
-        gravida. Pellentesque id tellus orci. Integer dictum, lorem sed efficitur ullamcorper,
-        libero justo consectetur ipsum, in mollis nisl ex sed nisl. Donec maximus ullamcorper
-        sodales. Praesent bibendum rhoncus tellus nec feugiat. In a ornare nulla. Donec rhoncus
-        libero vel nunc consequat, quis tincidunt nisl eleifend. Cras bibendum enim a justo luctus
-        vestibulum. Fusce dictum libero quis erat maximus, vitae volutpat diam dignissim.
-    </string>
+    <!-- Detalj -->
+    <string name="tab_forecast">Varsel</string>
+    <string name="tab_area">Område</string>
+    <string name="tab_notifications">Varsler</string>
+    <string name="open_on_varsom">Åpne på Varsom.no</string>
+    <string name="choose_day">Velg dag</string>
+    <string name="oppsummering">Oppsummering</string>
+    <string name="skredfarevurdering">Skredfarevurdering</string>
+    <string name="skredproblemer">Skredproblemer</string>
+    <string name="sn_dekke_og_fjellv_r">Snødekke og fjellvær</string>
+    <string name="r_d">Siste skredaktivitet</string>
+    <string name="observasjoner_siste_3_d_gn">Observasjoner siste 3 døgn</string>
+    <string name="loading_details">Henter detaljer…</string>
+    <string name="no_forecast_yet">Velg et område for å se skredvarselet</string>
+    <string name="add_widget">Legg widget på hjemskjermen</string>
+    <string name="add_widget_desc">Se dagens faregrad uten å åpne appen</string>
 
-    <string name="hello_first_fragment">Hello first fragment</string>
-    <string name="hello_second_fragment">Hello second fragment. Arg: %1$s</string>
-    <string name="glance_weather">Varsom</string>
-    <string name="description">Skredvarsling</string>
-    <string name="use_my_location">📍 Use My Location</string>
-    <string name="data_from_www_varsom_no">Data from www.varsom.no</string>
-    <string name="velg_dag">Velg dag</string>
-    <string name="oppsummering">📋 Oppsummering</string>
-    <string name="skredfarevurdering">⚠️ Skredfarevurdering</string>
-    <string name="skredproblemer">🔺 Skredproblemer</string>
-    <string name="sn_dekke_og_fjellv_r">❄️ Snødekke og Fjellvær</string>
-    <string name="r_d">💡 Råd</string>
-    <string name="observasjoner_siste_3_d_gn">👁️ Observasjoner siste 3 døgn</string>
-    <string name="pne_p_varsom_no">🔗 Åpne på Varsom.no</string>
+    <!-- Daglig varsel -->
+    <string name="notification_channel_name">Daglig skredvarsel</string>
+    <string name="notification_channel_description">Daglig melding med skredfaren for området ditt</string>
+    <string name="notification_title_fmt">%1$s skredfare (%2$s) – %3$s</string>
+    <string name="notif_enable">Send meg dagens skredfare</string>
+    <string name="notif_enable_desc">En melding hver morgen for området widgeten viser</string>
+    <string name="notif_time">Tidspunkt</string>
+    <string name="notif_test">Send testvarsel</string>
+    <string name="notif_on_fmt">På – hver dag kl. %1$s</string>
+    <string name="notif_off">Av</string>
+    <string name="notif_permission_title">Tillat varsler</string>
+    <string name="notif_permission_text">For å få daglig skredvarsel må appen få lov til å vise varsler.</string>
+    <string name="notif_permission_denied">Varsler er slått av for appen. Du kan slå dem på i innstillingene.</string>
+    <string name="cancel">Avbryt</string>
+    <string name="ok">OK</string>
+    <string name="snow_surface">Snøoverflate</string>
+    <string name="weak_layers">Svake lag</string>
+    <string name="mountain_weather">Fjellvær</string>
+    <string name="p_cause">Årsak</string>
+    <string name="p_trigger">Utløsning</string>
+    <string name="p_size">Størrelse</string>
+    <string name="p_extent">Utbredelse</string>
+    <string name="p_propagation">Bruddforplantning</string>
+    <string name="p_aspects">Himmelretninger</string>
+    <string name="p_height">Høyde</string>
+    <string-array name="aspects"><item>N</item><item>NØ</item><item>Ø</item><item>SØ</item><item>S</item><item>SV</item><item>V</item><item>NV</item></string-array>
+    <string name="translate_offer">Deler av varselet finnes bare på norsk. Oversette til %1$s på telefonen?</string>
+    <string name="translate_download">Oversett</string>
+    <string name="translate_working">Oversetter … (første gang lastes språkmodeller ned, ca. 30 MB)</string>
+    <string name="translate_done">Maskinoversatt til %1$s – kan inneholde feil. Sjekk originalen ved tvil.</string>
+    <string name="translate_show_original">Vis original</string>
+    <string name="translate_show_translation">Vis oversatt</string>
+    <string name="translate_failed">Kunne ikke oversette nå. Sjekk nettet og prøv igjen.</string>
+    <string name="tab_map">Kart</string>
+    <string name="w_rain">Nedbør</string>
+    <string name="w_avg_fmt">Gjennomsnitt: %1$s mm</string>
+    <string name="w_exposed_fmt">Mest utsatte områder: %1$s mm</string>
+    <string name="w_wind">Vind</string>
+    <string name="w_speed_fmt">Styrke: %1$s</string>
+    <string name="w_dir_fmt">Retning: %1$s</string>
+    <string name="w_temp">Temperatur</string>
+    <string name="w_temp_fmt">%1$s °C til %2$s °C</string>
+    <string name="w_at_fmt">på %1$s moh.</string>
+    <string name="w_freezing">Frysepunkt</string>
+    <string name="w_snowline">Regn/snø-grense</string>
+    <string name="w_period_fmt">(kl. %1$s–%2$s)</string>
+    <string name="w_cloud">Skydekke</string>
+    <string name="w_masl_fmt">%1$s moh.</string>
+    <string name="w_until_fmt">(frem til kl. %1$s)</string>
 </resources>

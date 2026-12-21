@@ -76,7 +76,9 @@ data class AvalancheProblem(
     @SerializedName("ExposedHeight2") val exposedHeight2: Int?,
     @SerializedName("ExposedHeightFill") val exposedHeightFill: Int?,
     @SerializedName("ValidExpositions") val validExpositions: String?,
-    @SerializedName("ExposedClimateName") val exposedClimateName: String?
+    @SerializedName("ExposedClimateName") val exposedClimateName: String?,
+    @SerializedName("TriggerSenitivityPropagationDestuctiveSizeText") val summaryText: String? = null,
+    @SerializedName("DangerLevel") val dangerLevel: Int? = null
 )
 
 data class MountainWeather(

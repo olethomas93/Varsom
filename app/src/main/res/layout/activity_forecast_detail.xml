@@ -1,41 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:fitsSystemWindows="true"
-    android:background="#1a1a1a">
-
+    android:id="@+id/detail_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="?attr/colorSurface">
     <com.google.android.material.appbar.MaterialToolbar
-        android:id="@+id/detail_toolbar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        android:background="#2d2d2d"
-        android:elevation="8dp"
-        app:title="Skredvarsel"
-        app:titleTextColor="@android:color/white"
-        app:navigationIcon="?attr/homeAsUpIndicator" />
-
-    <!-- Tab Layout -->
+        android:id="@+id/detail_toolbar" android:layout_width="match_parent" android:layout_height="?attr/actionBarSize"
+        app:title="@string/app_name" />
     <com.google.android.material.tabs.TabLayout
-        android:id="@+id/tab_layout"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="#2d2d2d"
-        android:elevation="4dp"
-        app:tabMode="fixed"
-        app:tabGravity="fill"
-        app:tabTextColor="#888888"
-        app:tabSelectedTextColor="@android:color/white"
-        app:tabIndicatorColor="#FF6B35"
-        app:tabIndicatorHeight="3dp" />
-
-    <!-- ViewPager2 for swipeable tabs -->
-    <androidx.viewpager2.widget.ViewPager2
-        android:id="@+id/view_pager"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
-
+        android:id="@+id/tab_layout" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:background="?attr/colorSurface" app:tabMode="fixed" app:tabGravity="fill" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <androidx.viewpager2.widget.ViewPager2
+            android:id="@+id/view_pager" android:layout_width="match_parent" android:layout_height="match_parent" />
+        <LinearLayout android:id="@+id/loading" android:layout_width="match_parent" android:layout_height="match_parent"
+            android:orientation="vertical" android:gravity="center" android:background="?attr/colorSurface"
+            android:visibility="gone" android:clickable="true">
+            <com.google.android.material.progressindicator.CircularProgressIndicator
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:indeterminate="true" />
+            <TextView android:id="@+id/loading_text" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:text="@string/widget_loading"
+                android:textAppearance="?attr/textAppearanceBodyMedium" android:textColor="?attr/colorOnSurfaceVariant" />
+        </LinearLayout>
+    </FrameLayout>
 </LinearLayout>
